@@ -23,7 +23,8 @@ jobs:
       - uses: actions/setup-node@v5
         with: { node-version: 18.17.0 }
       - run: node dist/cli.mjs --only git,env,services,tools,machine --all
-      - run: echo "ModuleNotFoundError: No module named 'yaml'" | node dist/cli.mjs explain
+      - run: |
+          echo "ModuleNotFoundError: No module named 'yaml'" | node dist/cli.mjs explain
   action:
     runs-on: ubuntu-latest
     steps:
