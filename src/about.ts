@@ -1,2 +1,2 @@
-import pkg from "../package.json";
-export const VERSION = pkg.version;
+import { version } from "../package.json";
+export const VERSION: string = version;
