@@ -1,0 +1,12 @@
+name: wontrun
+description: Finds setup problems in a project before they reach the next person who clones it.
+branding: { icon: check-circle, color: green }
+inputs:
+  directory: { description: The folder to check, default: "." }
+  strict: { description: Fail on warnings too, default: "false" }
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env: { DIR: "${{ inputs.directory }}", STRICT: "${{ inputs.strict }}" }
+      run: node "$GITHUB_ACTION_PATH/dist/cli.mjs" check --repo --github --dir "$DIR" $([ "$STRICT" = "true" ] && echo --strict)

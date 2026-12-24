@@ -1,0 +1,51 @@
+{
+  "name": "wontrun",
+  "version": "1.0.0",
+  "description": "Find out why a project won't run on your computer, and fix it.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "wontrun": "dist/cli.mjs"
+  },
+  "files": [
+    "dist",
+    "THIRD_PARTY_LICENSES.txt"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Fhiroj93/wontrun.git"
+  },
+  "homepage": "https://github.com/Fhiroj93/wontrun#readme",
+  "bugs": "https://github.com/Fhiroj93/wontrun/issues",
+  "keywords": [
+    "cli",
+    "doctor",
+    "dev-environment",
+    "troubleshooting",
+    "onboarding",
+    "dotenv",
+    "debugging",
+    "works-on-my-machine",
+    "diagnostics"
+  ],
+  "scripts": {
+    "bundle": "esbuild src/cli.ts --bundle --platform=node --target=node18 --format=esm --outfile=dist/cli.mjs --legal-comments=none --banner:js=\"#!/usr/bin/env node\nimport{createRequire as __r}from'node:module';const require=__r(import.meta.url);\"",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write src tests"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/semver": "^7.8.0",
+    "esbuild": "^0.28.2",
+    "prettier": "^3.10.3",
+    "semver": "^7.8.6",
+    "smol-toml": "^1.9.1",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "yaml": "^2.9.1"
+  }
+}
