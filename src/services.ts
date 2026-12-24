@@ -131,20 +131,21 @@ export interface Docker {
   denied?: boolean;
   ports: Map<number, { name: string; project: string; dir: string }>;
 }
+const PS = [
+  "ps",
+  "--format",
+  '{{.Names}}\t{{.Ports}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.project.working_dir"}}',
+];
+export const dockerQuestions: [string, string[], number][] = [
+  ["docker", PS, 6000],
+  ["docker", ["compose", "version"], 6000],
+];
 let dockerState: Docker | null = null;
 export function docker(): Docker {
   if (dockerState) return dockerState;
   const none: Docker = { installed: false, running: false, compose: null, ports: new Map() };
   if (!which("docker")) return (dockerState = none);
-  const r = run(
-      "docker",
-      [
-        "ps",
-        "--format",
-        '{{.Names}}\t{{.Ports}}\t{{.Label "com.docker.compose.project"}}\t{{.Label "com.docker.compose.project.working_dir"}}',
-      ],
-      { timeout: 6000 },
-    ),
+  const r = run("docker", PS, { timeout: 6000 }),
     ports: Docker["ports"] = new Map();
   if (r.ok)
     for (const l of r.out.split("\n")) {

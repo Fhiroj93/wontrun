@@ -3,9 +3,9 @@ import { checkGit, checkMachine, checkTools } from "./checks";
 import { checkNode, checkOthers, checkPython } from "./deps";
 import { checkEnv, envState, type EnvState } from "./env";
 import { Project } from "./project";
-import { checkRuntimes, needs } from "./runtimes";
-import { checkServices } from "./services";
-import { ignoreBinsIn } from "./sys";
+import { checkRuntimes, forgetVersions, needs, questions } from "./runtimes";
+import { checkServices, composeServices, dockerQuestions, forgetDocker } from "./services";
+import { ahead, ignoreBinsIn } from "./sys";
 import type { Finding, Need } from "./types";
 
 export interface Result {
@@ -48,6 +48,14 @@ export async function inspect(root: string, o: Options = {}): Promise<Result> {
     n = needs(project),
     env = envState(project),
     findings: Finding[] = [];
+  // Between two checks, "fix" may have installed or started something.
+  forgetVersions();
+  forgetDocker();
+  const wants = (a: string) => !o.only?.length || o.only.includes(a);
+  await ahead([
+    ...(wants("version") ? questions([...new Set(n.map((x) => x.tool))]) : []),
+    ...(wants("services") && !o.repoOnly && composeServices(project, env).length ? dockerQuestions : []),
+  ]);
   const parts: [string, () => Finding[] | Promise<Finding[]>][] = [
     ["git", () => checkGit(project)],
     [

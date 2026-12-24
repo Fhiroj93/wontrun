@@ -79,9 +79,23 @@ export function launch(bin: string, args: string[]): { file: string; args: strin
     : { file: bin, args, verbatim: false };
 }
 /** Runs a known program by its full path, with a time limit. */
+/** Answers that were collected ahead of time. */
+const early = new Map<string, Ran>();
+/** Starts slow programs at the same time. On Windows each of them can take a second or more. */
+export async function ahead(commands: [name: string, args: string[], timeout?: number][]): Promise<void> {
+  early.clear();
+  await Promise.all(
+    commands.map(async ([name, args, timeout]) => {
+      const bin = path.isAbsolute(name) ? name : which(name);
+      if (bin) early.set([bin, ...args].join("\0"), await runAsync(bin, args, timeout ?? 15000));
+    }),
+  );
+}
 export function run(name: string, args: string[], o: { cwd?: string; timeout?: number; env?: Record<string, string> } = {}): Ran {
   const bin = path.isAbsolute(name) ? name : which(name);
   if (!bin) return { ok: false, out: "", err: "not found", code: null };
+  const known = o.cwd || o.env ? undefined : early.get([bin, ...args].join("\0"));
+  if (known) return known;
   const l = launch(bin, args),
     r = spawnSync(l.file, l.args, {
       cwd: o.cwd ?? NEUTRAL,

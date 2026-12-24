@@ -14,7 +14,11 @@ const SAMPLES: [string, string, RegExp][] = [
   ["dockerhost", 'could not translate host name "db" to address: Name or service not known', /"db" is a Docker service name/],
   ["dockerhost", "Error: getaddrinfo ENOTFOUND api.exmaple.test", /api\.exmaple\.test/],
   ["refused", "Error: connect ECONNREFUSED 127.0.0.1:59998", /59998/],
-  ["refused", 'connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection refused', /PostgreSQL|Docker|db from compose\.yml/],
+  [
+    "refused",
+    'connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection refused',
+    /PostgreSQL|Docker|db from compose\.yml/,
+  ],
   ["refused", "Error 111 connecting to localhost:6379. Connection refused.", /Redis/],
   ["dbauth", 'FATAL:  password authentication failed for user "app"', /refuses the password of user "app"/],
   ["dbmissing", 'FATAL:  database "shop" does not exist', /"shop" doesn't exist yet/],

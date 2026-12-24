@@ -86,9 +86,20 @@ function which(name) {
 function launch(bin, args) {
   return WIN && /\.(cmd|bat)$/i.test(bin) ? { file: process.env.ComSpec ?? "cmd.exe", args: ["/d", "/s", "/c", `"${[bin, ...args].map(quote).join(" ")}"`], verbatim: true } : { file: bin, args, verbatim: false };
 }
+async function ahead(commands) {
+  early.clear();
+  await Promise.all(
+    commands.map(async ([name, args, timeout]) => {
+      const bin = path.isAbsolute(name) ? name : which(name);
+      if (bin) early.set([bin, ...args].join("\0"), await runAsync(bin, args, timeout ?? 15e3));
+    })
+  );
+}
 function run(name, args, o = {}) {
   const bin = path.isAbsolute(name) ? name : which(name);
   if (!bin) return { ok: false, out: "", err: "not found", code: null };
+  const known = o.cwd || o.env ? void 0 : early.get([bin, ...args].join("\0"));
+  if (known) return known;
   const l = launch(bin, args), r = spawnSync(l.file, l.args, {
     cwd: o.cwd ?? NEUTRAL,
     timeout: o.timeout ?? 8e3,
@@ -100,6 +111,38 @@ function run(name, args, o = {}) {
     env: { ...process.env, ...QUIET, ...o.env }
   });
   return { ok: r.status === 0, out: (r.stdout ?? "").trim(), err: (r.stderr ?? "").trim() || (r.error?.message ?? ""), code: r.status };
+}
+function runAsync(name, args, timeout = 8e3, cwd = NEUTRAL) {
+  const bin = path.isAbsolute(name) ? name : which(name);
+  if (!bin) return Promise.resolve({ ok: false, out: "", err: "not found", code: null });
+  return new Promise((done) => {
+    const l = launch(bin, args);
+    let out = "", err = "", over = false;
+    const end = (code) => {
+      if (over) return;
+      over = true;
+      clearTimeout(t);
+      done({ ok: code === 0, out: out.trim(), err: err.trim(), code });
+    };
+    const p = spawn(l.file, l.args, {
+      cwd,
+      windowsHide: true,
+      windowsVerbatimArguments: l.verbatim,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, ...QUIET }
+    }), t = setTimeout(() => {
+      p.kill("SIGKILL");
+      err += " timed out";
+      end(null);
+    }, timeout);
+    p.stdout.on("data", (d) => out += d);
+    p.stderr.on("data", (d) => err += d);
+    p.on("error", (e) => {
+      err += e.message;
+      end(null);
+    });
+    p.on("close", end);
+  });
 }
 function holderOf(port) {
   if (WIN) {
@@ -121,7 +164,7 @@ function holderOf(port) {
   const command = run("ps", ["-o", "command=", "-p", String(pid)]).out.slice(0, 160);
   return { pid, name, ...command ? { command } : {} };
 }
-var WIN, MAC, LINUX, WSL, NEUTRAL, QUIET, ignored, ignoreBinsIn, found, quote, read, exists, isDir, list, json, listening, openPort, tidyPath;
+var WIN, MAC, LINUX, WSL, NEUTRAL, QUIET, ignored, ignoreBinsIn, found, quote, early, read, exists, isDir, list, json, listening, openPort, tidyPath;
 var init_sys = __esm({
   "src/sys.ts"() {
     "use strict";
@@ -148,6 +191,7 @@ var init_sys = __esm({
     };
     found = /* @__PURE__ */ new Map();
     quote = (a) => /^[\w./:=@%+,-]+$/.test(a) ? a : `"${a.replace(/"/g, '\\"')}"`;
+    early = /* @__PURE__ */ new Map();
     read = (p, max = 4e6) => {
       try {
         const s = fs.statSync(p);
@@ -12656,6 +12700,13 @@ function needs(p) {
   used("deno", p.named("deno.json", "deno.jsonc")[0]);
   return out;
 }
+function questions(tools) {
+  return tools.flatMap((t) => {
+    if (t === "dotnet") return [["dotnet", ["--list-sdks"]]];
+    const [bins, args] = ASK[t] ?? [[t], ["--version"]], bin = bins.map((b) => which(b)).find(Boolean);
+    return bin && bin !== process.execPath ? [[bin, args]] : [];
+  });
+}
 function installed(tool) {
   if (seen.has(tool)) return seen.get(tool);
   let r = null;
@@ -12670,6 +12721,10 @@ function installed(tool) {
     for (const b of bins) {
       const w = which(b);
       if (!w) continue;
+      if (w === process.execPath && tool === "node") {
+        r = { version: process.versions.node, path: w };
+        break;
+      }
       const o = run(w, args, { timeout: tool === "flutter" ? 6e4 : 15e3 }), t = `${o.out}
 ${o.err}`.replace(/^(Picked up|NOTE:|WARNING).*$/gm, ""), line = tool === "elixir" ? /Elixir\s+[\d.]+/.exec(t)?.[0] : t.split(/\r?\n/).find((l) => /\d+\.\d+|version "?\d+/.test(l)), v = line && (tool === "java" || tool === "kotlin" ? /(\d+(?:\.\d+)*)/.exec(line.replace(/"1\.(\d+)/, '"$1'))?.[1] : /(\d+(?:\.\d+)+)/.exec(line)?.[1]);
       if (v) {
@@ -12686,10 +12741,11 @@ ${o.err}`.replace(/^(Picked up|NOTE:|WARNING).*$/gm, ""), line = tool === "elixi
   return r;
 }
 function otherPython(range) {
+  const launcher = WIN && which("py") ? run("py", ["-0"]).out : "";
   for (let m = 15; m >= 8; m--)
     if (satisfies(`3.${m}.99`, range) || satisfies(`3.${m}.0`, range)) {
-      if (WIN && which("py")) {
-        if (run("py", [`-3.${m}`, "--version"]).ok) return `py -3.${m}`;
+      if (launcher) {
+        if (new RegExp(`\\b3\\.${m}\\b`).test(launcher)) return `py -3.${m}`;
       } else if (which(`python3.${m}`)) return `python3.${m}`;
     }
   return null;
@@ -12780,7 +12836,7 @@ function checkRuntimes(all, lock = { uv: false, root: false }) {
   }
   return out;
 }
-var LTS, NAMES, nameOf, nodePin, ASK, seen, LANGS;
+var LTS, NAMES, nameOf, nodePin, ASK, seen, forgetVersions, LANGS;
 var init_runtimes = __esm({
   "src/runtimes.ts"() {
     "use strict";
@@ -12840,6 +12896,7 @@ var init_runtimes = __esm({
       swift: [["swift"], ["--version"]]
     };
     seen = /* @__PURE__ */ new Map();
+    forgetVersions = () => seen.clear();
     LANGS = /* @__PURE__ */ new Set(["node", "python", "go", "rust", "ruby", "php", "java", "dotnet", "flutter", "dart", "elixir", "deno", "bun"]);
   }
 });
@@ -12903,15 +12960,7 @@ function docker() {
   if (dockerState) return dockerState;
   const none = { installed: false, running: false, compose: null, ports: /* @__PURE__ */ new Map() };
   if (!which("docker")) return dockerState = none;
-  const r = run(
-    "docker",
-    [
-      "ps",
-      "--format",
-      '{{.Names}}	{{.Ports}}	{{.Label "com.docker.compose.project"}}	{{.Label "com.docker.compose.project.working_dir"}}'
-    ],
-    { timeout: 6e3 }
-  ), ports = /* @__PURE__ */ new Map();
+  const r = run("docker", PS, { timeout: 6e3 }), ports = /* @__PURE__ */ new Map();
   if (r.ok)
     for (const l of r.out.split("\n")) {
       const [name, ps = "", project = "", dir = ""] = l.split("	");
@@ -13143,7 +13192,7 @@ function startLocal(kind) {
   if (here) return MAC ? `brew services start ${x[1]}` : LINUX ? `sudo systemctl start ${x[0]}` : `Start the ${kind} service`;
   return x[2];
 }
-var KNOWN, SCHEME, local, dockerState, startDocker, isDocker, stop;
+var KNOWN, SCHEME, local, PS, dockerQuestions, dockerState, forgetDocker, startDocker, isDocker, stop;
 var init_services = __esm({
   "src/services.ts"() {
     "use strict";
@@ -13187,7 +13236,19 @@ var init_services = __esm({
       neo4j: 7687
     };
     local = (h) => /^(localhost|127\.\d+\.\d+\.\d+|\[?::1\]?|0\.0\.0\.0)$/i.test(h);
+    PS = [
+      "ps",
+      "--format",
+      '{{.Names}}	{{.Ports}}	{{.Label "com.docker.compose.project"}}	{{.Label "com.docker.compose.project.working_dir"}}'
+    ];
+    dockerQuestions = [
+      ["docker", PS, 6e3],
+      ["docker", ["compose", "version"], 6e3]
+    ];
     dockerState = null;
+    forgetDocker = () => {
+      dockerState = null;
+    };
     startDocker = () => MAC || WIN ? "Open Docker Desktop and wait until it says it's running" : "sudo systemctl start docker";
     isDocker = (h) => !!h && /docker|com\.docke|vpnkit|rootlesskit|wslrelay|containerd/i.test(h.name);
     stop = (pid) => WIN ? `taskkill /PID ${pid} /F` : `kill ${pid}`;
@@ -13200,6 +13261,13 @@ async function inspect(root, o = {}) {
   const t = Date.now();
   ignoreBinsIn([path6.resolve(root)]);
   const project = new Project(root), n2 = needs(project), env = envState(project), findings = [];
+  forgetVersions();
+  forgetDocker();
+  const wants = (a) => !o.only?.length || o.only.includes(a);
+  await ahead([
+    ...wants("version") ? questions([...new Set(n2.map((x) => x.tool))]) : [],
+    ...wants("services") && !o.repoOnly && composeServices(project, env).length ? dockerQuestions : []
+  ]);
   const parts2 = [
     ["git", () => checkGit(project)],
     [

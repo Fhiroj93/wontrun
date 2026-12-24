@@ -245,6 +245,15 @@ export interface Installed {
 }
 const seen = new Map<string, Installed | null>();
 export const forgetVersions = () => seen.clear();
+/** What installed() is going to ask, so that it can be asked for all tools at once. */
+export function questions(tools: string[]): [string, string[]][] {
+  return tools.flatMap((t): [string, string[]][] => {
+    if (t === "dotnet") return [["dotnet", ["--list-sdks"]]];
+    const [bins, args] = ASK[t] ?? [[t], ["--version"]],
+      bin = bins.map((b) => which(b)).find(Boolean);
+    return bin && bin !== process.execPath ? [[bin, args]] : [];
+  });
+}
 /** Asks a tool for its version. Never from inside the project, because some tools run project code when asked there. */
 export function installed(tool: string): Installed | null {
   if (seen.has(tool)) return seen.get(tool)!;
@@ -263,6 +272,10 @@ export function installed(tool: string): Installed | null {
     for (const b of bins) {
       const w = which(b);
       if (!w) continue;
+      if (w === process.execPath && tool === "node") {
+        r = { version: process.versions.node, path: w };
+        break;
+      }
       const o = run(w, args, { timeout: tool === "flutter" ? 60000 : 15000 }),
         t = `${o.out}\n${o.err}`.replace(/^(Picked up|NOTE:|WARNING).*$/gm, ""),
         line = tool === "elixir" ? /Elixir\s+[\d.]+/.exec(t)?.[0] : t.split(/\r?\n/).find((l) => /\d+\.\d+|version "?\d+/.test(l)),
@@ -289,10 +302,11 @@ export function installed(tool: string): Installed | null {
 }
 /** Other copies of Python that would satisfy the project. */
 function otherPython(range: string): string | null {
+  const launcher = WIN && which("py") ? run("py", ["-0"]).out : "";
   for (let m = 15; m >= 8; m--)
     if (satisfies(`3.${m}.99`, range) || satisfies(`3.${m}.0`, range)) {
-      if (WIN && which("py")) {
-        if (run("py", [`-3.${m}`, "--version"]).ok) return `py -3.${m}`;
+      if (launcher) {
+        if (new RegExp(`\\b3\\.${m}\\b`).test(launcher)) return `py -3.${m}`;
       } else if (which(`python3.${m}`)) return `python3.${m}`;
     }
   return null;
