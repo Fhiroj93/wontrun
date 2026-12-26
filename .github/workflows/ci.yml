@@ -15,6 +15,7 @@ jobs:
       - name: The committed program matches the source
         run: git diff --exit-code --stat dist
       - run: npm test
+      - run: npm run bundle:online
       - run: node dist/cli.mjs --all
   oldest-node:
     runs-on: ubuntu-latest

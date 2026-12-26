@@ -2,6 +2,8 @@
 
 **Find out why a project won't run on your computer, and what to do about it.**
 
+**[Paste an error on the website](https://wontrun.vercel.app)**, or run it in a project's folder for the full check.
+
 You clone a project, follow the README, and it fails. Or it works for everyone except the new colleague. The error message talks about something deep inside a library, while the real cause is an old Node.js, a missing setting, or a database that listens on another port.
 
 `wontrun` reads the project, looks at your computer, and tells you what doesn't fit.
@@ -131,6 +133,7 @@ Did an error cost you an afternoon? Adding it takes about ten lines. See [CONTRI
 ```bash
 npm install
 npm test
+npm run bundle:online   # writes the website to site/
 npm run bundle   # writes dist/cli.mjs, which is committed so that npx works without a build
 ```
 

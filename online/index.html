@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>wontrun: why won't it run?</title>
+    <meta
+      name="description"
+      content="Paste an error from your terminal and find out what is wrong and how to fix it. Nothing is uploaded."
+    />
+    <meta name="theme-color" content="#f7d046" />
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/app.css" />
+    <script src="/system.js"></script>
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Why won't it run?</h1>
+      <p>Paste what your terminal says. You get the cause and the fix. Everything happens in this browser, and nothing is uploaded.</p>
+    </header>
+    <main>
+      <section>
+        <div class="row">
+          <label for="message">Error message</label>
+          <span
+            ><label for="system">My computer</label>
+            <select id="system">
+              <option value="win32">Windows</option>
+              <option value="darwin">Mac</option>
+              <option value="linux">Linux</option>
+            </select></span
+          >
+        </div>
+        <textarea
+          id="message"
+          rows="9"
+          spellcheck="false"
+          autocomplete="off"
+          placeholder="Error: listen EADDRINUSE: address already in use :::3000"
+        ></textarea>
+        <p class="examples">
+          Try one:
+          <button type="button" data-example="Error: listen EADDRINUSE: address already in use :::3000">Port in use</button>
+          <button type="button" data-example="Error: Cannot find module 'express'\nRequire stack:\n- /app/server.js">
+            Missing package
+          </button>
+          <button
+            type="button"
+            data-example="Error: getaddrinfo ENOTFOUND db\n    at GetAddrInfoReqWrap.onlookupall [as oncomplete] (node:dns:122:26)"
+          >
+            Database not found
+          </button>
+          <button type="button" data-example="ModuleNotFoundError: No module named 'cv2'">Python module</button>
+          <button type="button" data-example="error: externally-managed-environment\n\n× This environment is externally managed">
+            pip refuses
+          </button>
+        </p>
+        <div id="answers" aria-live="polite"></div>
+      </section>
+      <section>
+        <h2>Check the whole project</h2>
+        <p>
+          Choose its folder, or drop it on this page. It finds missing settings, versions that contradict each other, lockfiles that don't
+          match, and addresses that only work inside Docker.
+        </p>
+        <p>
+          <button type="button" id="choose" class="main">Choose a project folder</button
+          ><input type="file" id="folder" webkitdirectory hidden />
+        </p>
+        <p id="status" role="status"></p>
+        <div id="folder-result"></div>
+      </section>
+      <section>
+        <h2>Check your computer too</h2>
+        <p>
+          Run this in the project's folder. It also compares two computers, explains a command while it runs, and fixes the simple things
+          after asking. You need Node.js 18.17 or newer.
+        </p>
+        <div id="command"></div>
+        <p><a href="https://github.com/Fhiroj93/wontrun">Free and open source on GitHub</a></p>
+      </section>
+    </main>
+  </body>
+</html>

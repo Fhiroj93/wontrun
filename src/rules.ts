@@ -184,9 +184,9 @@ const setting = (c: Ctx, name: string, sure = 0.93): ReturnType<Rule[2]> => {
 };
 const versionOf = (c: Ctx, tool: string) => c.r.findings.find((x) => x.id === `version.${tool}` && x.level !== "ok");
 const needsVersion = (c: Ctx, tool: string, name: string, want: string, why: string): ReturnType<Rule[2]> => ({
-  what: `This needs ${name} ${want}, and you have ${installed(tool)?.version ?? "another version"}`,
+  what: `This needs ${name} ${want}${installed(tool) ? `, and you have ${installed(tool)!.version}` : ""}`,
   why,
-  fix: versionOf(c, tool)?.fix ?? f(switchTo(tool, want.replace(/[^\d.]/g, ""))),
+  fix: versionOf(c, tool)?.fix ?? (/\d/.test(want) ? f(switchTo(tool, want.replace(/[^\d.]/g, ""))) : howTo(tool) ? f(howTo(tool)!) : null),
 });
 
 /** The last place in the project's own code that the output names. */
@@ -254,6 +254,13 @@ export const RULES: Rule[] = [
           why: "The program runs on your computer, where that name means nothing.",
           fix: f(`Use localhost instead of ${name} in your settings, or start the app with docker compose.`),
           sure: 0.95,
+        };
+      if (/^[a-z][a-z0-9_-]*$/i.test(name) && name !== "localhost")
+        return {
+          what: `"${name}" isn't a real address. It looks like the name of a Docker service`,
+          why: "Such names only work between Docker containers. A program that runs directly on your computer can't use them.",
+          fix: f(`In your settings, use localhost instead of ${name}, with the port that Docker publishes.`),
+          sure: 0.75,
         };
       return {
         what: `The address "${name}" can't be found`,
@@ -479,6 +486,13 @@ export const RULES: Rule[] = [
       const name = pkgOf(n),
         d = allDeps(c);
       if (d[name]) return { what: `${name} is listed in package.json, but isn't installed`, fix: pmFix(c), sure: 0.95 };
+      if (!p.named("package.json").length)
+        return {
+          what: `The package ${name} isn't installed`,
+          why: `If the project's package.json lists it, run npm install in the project's folder. If not, add it with the command below.`,
+          fix: f(`npm install ${name}`),
+          sure: 0.88,
+        };
       const pm = manager(p, c.dir).pm,
         add = [pm, pm === "npm" ? "install" : "add", name];
       return {
@@ -615,7 +629,7 @@ export const RULES: Rule[] = [
         other = c.r.project.named("package.json").find((x) => x !== "package.json" && c.r.project.json<any>(x)?.scripts?.[n]);
       if (!sc.length && !c.r.project.has("package.json"))
         return {
-          what: "This folder has no package.json",
+          what: `There is no script called "${n}", because this folder has no package.json`,
           fix: f(
             c.r.project.named("package.json")[0]
               ? `cd ${dirOf(c.r.project.named("package.json")[0])}`
@@ -849,7 +863,7 @@ export const RULES: Rule[] = [
           sure: 0.95,
         };
       return {
-        what: `The package ${pkg} is missing, and the project doesn't list it`,
+        what: reqs.length ? `The package ${pkg} is missing, and the project doesn't list it` : `The Python package ${pkg} isn't installed`,
         why: PY[top] ? `The code imports it as "${top}", but it is installed under the name ${pkg}.` : undefined,
         fix: f(`${py} -m pip install ${pkg}`),
         sure: 0.88,
@@ -1115,7 +1129,13 @@ export const RULES: Rule[] = [
       return {
         what: `${n} isn't installed${which(n) ? " for this program" : ""}`,
         why: missing?.detail,
-        fix: missing?.fix ?? (how ? f(how) : null),
+        fix:
+          missing?.fix ??
+          (how
+            ? f(how)
+            : p.files.length
+              ? null
+              : f("If the project brings it along, install the project's packages first, for example with npm install.")),
         sure: how || missing ? 0.92 : 0.65,
       };
     },
@@ -1182,7 +1202,7 @@ export const RULES: Rule[] = [
     (m, c) => {
       const v = +(m[1] || m[2]) - 44;
       return {
-        what: `The program was built for Java ${v}, and you have Java ${installed("java")?.version ?? "an older one"}`,
+        what: `The program was built for Java ${v}, and yours is ${installed("java")?.version ?? "older"}`,
         fix: versionOf(c, "java")?.fix ?? f(switchTo("java", String(v))),
         sure: 0.98,
       };
@@ -1192,7 +1212,7 @@ export const RULES: Rule[] = [
     "javarelease",
     /invalid (?:target|source) release: (\d+)|error: release version (\d+) not supported/,
     (m) => ({
-      what: `The project needs Java ${m[1] || m[2]}, and you have Java ${installed("java")?.version ?? "an older one"}`,
+      what: `The project needs Java ${m[1] || m[2]}, and yours is ${installed("java")?.version ?? "older"}`,
       fix: f(`${switchTo("java", m[1] || m[2])}. If it's installed, point JAVA_HOME to it.`),
       sure: 0.97,
     }),

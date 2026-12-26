@@ -56,6 +56,7 @@ export function explain(raw: string, r: Result, cmd: string[] = [], dir = r.proj
   // Causes come before their consequences.
   const beats: Record<string, string[]> = {
     native: ["module", "command"],
+    javahome: ["setting"],
     watchers: ["disk"],
     abi: ["native"],
     distutils: ["pymodule"],
